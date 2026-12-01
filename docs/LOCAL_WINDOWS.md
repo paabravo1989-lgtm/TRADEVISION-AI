@@ -13,7 +13,7 @@
 
 ## Ejecución manual
 ```powershell
-py -3 -m venv .venv
+py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements-local.txt
 python -m streamlit run app/dashboard/Home.py
