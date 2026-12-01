@@ -2,30 +2,22 @@
 
 Plataforma independiente de inteligencia de mercado, análisis cuantitativo, backtesting y paper trading para acciones, ETFs y criptoactivos.
 
-> Estado: MVP en construcción. Solo simulación; no conecta brokers ni envía órdenes reales.
+> Estado: MVP experimental en desarrollo. Solo simulación; no conecta brokers ni envía órdenes reales.
 
-## Arquitectura
+## Arquitectura actual
 
-- **Market data:** proveedores para acciones/ETFs y cripto; normalización OHLCV.
+- **Market data:** adaptadores iniciales Yahoo Finance y Binance vía CCXT, con normalización OHLCV.
 - **Technical engine:** EMA 50/200, RSI, MACD, volumen relativo, ADX y ATR.
-- **Signal engine:** LONG, SHORT o WAIT con reglas explícitas y motivos.
-- **ML layer:** XGBoost/LightGBM para estimar resultados netos de costos; entrenamiento walk-forward.
-- **Risk engine:** sizing por riesgo monetario, stops por ATR/estructura, límites diarios.
-- **Backtesting:** comisiones, slippage, funding cuando corresponda y prevención de look-ahead.
-- **AI assistant:** Ollama local (Qwen3 4B) para explicación y síntesis; no genera precios ni sustituye controles.
-- **Paper trading:** ledger auditable y persistencia prevista en Supabase.
-- **Dashboard/API:** visualización y servicios locales.
+- **Signal engine:** LONG, SHORT, WAIT con reglas explícitas.
+- **ML:** XGBoost baseline, LightGBM opcional, etiquetas futuras LONG/SHORT/WAIT y evaluación walk-forward con purga temporal.
+- **Adaptive intelligence:** registro versionado de estrategias, monitor de degradación, generador acotado de challengers y evaluación Champion-vs-Challenger. La promoción requiere aprobación humana.
+- **Risk engine:** tamaño de posición basado en riesgo monetario y límite de pérdida diaria.
+- **Backtesting:** baseline EMA long-only y simulador experimental de futuros lineales con entrada a siguiente apertura, sizing por riesgo, apalancamiento limitado, comisiones, slippage, funding explícito, stops/targets y proxy de liquidación; métricas de win rate, Profit Factor, expectativa, Sharpe, Sortino y drawdown.
+- **AI assistant:** Ollama local (Qwen3 4B) para explicación; nunca autoriza ni ejecuta operaciones.
+- **Paper trading:** ledger JSON local; persistencia Supabase pendiente.
+- **Dashboard/API:** Streamlit y FastAPI iniciales.
 
-## Principios
-
-1. No prometer rentabilidad ni 3% diario.
-2. No habilitar trading real en el MVP.
-3. Medir rendimiento neto de costos y drawdown.
-4. Separar entrenamiento, validación y prueba cronológicamente.
-5. Validar con walk-forward antes de considerar cualquier despliegue.
-6. Mantener este repositorio independiente de SAP, CONIA y ToroBRAVO.
-
-## Inicio rápido
+## Instalación
 
 Requiere Python 3.11 o superior.
 
@@ -33,24 +25,32 @@ Requiere Python 3.11 o superior.
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
-pytest
+pytest -q
 ```
 
-## Configuración
+## Entrenamiento y validación
 
-Copia `.env.example` a `.env`. Las claves privadas nunca deben subirse al repositorio.
+Las etiquetas actuales comparan cierre actual con cierre futuro a un horizonte configurable y descuentan costos/umbral teórico. Son etiquetas de investigación, no resultados de una estrategia ejecutable. El walk-forward usa ventanas cronológicas y una purga de horizonte entre entrenamiento y prueba.
 
-## Seguridad y limitaciones
+Antes de considerar cualquier resultado, falta:
+- Validar la alineación entre momento de decisión y precio real de entrada (siguiente apertura).
+- Sustituir el proxy de liquidación por reglas específicas del exchange/contrato, funding real por timestamp, maker/taker y slippage variable.
+- Medir PnL de operaciones simuladas, expectativa, Sharpe/Sortino, drawdown y estabilidad por activo/régimen.
+- Añadir pruebas de integración y ejecutar CI en GitHub Actions.
+- Revisar calibración de probabilidades, desbalance de clases y umbrales de decisión.
+- Integrar el módulo adaptativo al ledger/API y persistencia Supabase; hoy los componentes adaptativos son módulos aislados, aún no un ciclo automático de extremo a extremo.
+
+## Principios
+
+1. No prometer rentabilidad ni 3% diario.
+2. No habilitar trading real en el MVP.
+3. No permitir que el aprendizaje cambie los límites de riesgo (máximo 1% por operación y 5x de apalancamiento).
+4. Ninguna estrategia challenger se promociona sin aprobación humana.
+3. Medir rendimiento neto de costos y drawdown.
+4. Separar entrenamiento, validación y prueba cronológicamente.
+5. No utilizar datos futuros en features.
+6. Mantener este repositorio independiente de SAP, CONIA y ToroBRAVO.
+
+## Seguridad
 
 Este proyecto es software experimental y educativo, no asesoría financiera. Los resultados históricos no garantizan resultados futuros. Los futuros y el apalancamiento pueden producir pérdidas superiores a las esperadas. Mantener paper trading hasta completar validación independiente.
-
-## Roadmap
-
-- [x] Repositorio independiente creado.
-- [ ] Motor técnico y señales explicables.
-- [ ] Backtesting robusto y pruebas.
-- [ ] Modelos XGBoost/LightGBM con walk-forward.
-- [ ] Gestión de riesgo y simulación de futuros.
-- [ ] Ollama local.
-- [ ] Supabase y ledger persistente.
-- [ ] Dashboard de métricas y auditoría.
