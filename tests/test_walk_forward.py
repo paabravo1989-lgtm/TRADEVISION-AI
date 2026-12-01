@@ -7,7 +7,8 @@ class DummyModel:
         return [[0.2, 0.6, 0.2] for _ in range(len(X))]
 
 def trainer(X, y):
-    assert X.index.max() < y.index.max() if hasattr(y, "index") else True
+    assert len(X) == len(y)
+    assert X.index.equals(y.index)
     return DummyModel()
 
 def test_walk_forward_runs_on_sufficient_data():
