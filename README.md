@@ -10,6 +10,7 @@ Plataforma independiente de inteligencia de mercado, análisis cuantitativo, bac
 - **Technical engine:** EMA 50/200, RSI, MACD, volumen relativo, ADX y ATR.
 - **Signal engine:** LONG, SHORT, WAIT con reglas explícitas.
 - **ML:** XGBoost baseline, LightGBM opcional, etiquetas futuras LONG/SHORT/WAIT y evaluación walk-forward con purga temporal.
+- **Adaptive intelligence:** registro versionado de estrategias, monitor de degradación, generador acotado de challengers y evaluación Champion-vs-Challenger. La promoción requiere aprobación humana.
 - **Risk engine:** tamaño de posición basado en riesgo monetario y límite de pérdida diaria.
 - **Backtesting:** baseline EMA long-only y simulador experimental de futuros lineales con entrada a siguiente apertura, sizing por riesgo, apalancamiento limitado, comisiones, slippage, funding explícito, stops/targets y proxy de liquidación; métricas de win rate, Profit Factor, expectativa, Sharpe, Sortino y drawdown.
 - **AI assistant:** Ollama local (Qwen3 4B) para explicación; nunca autoriza ni ejecuta operaciones.
@@ -37,11 +38,14 @@ Antes de considerar cualquier resultado, falta:
 - Medir PnL de operaciones simuladas, expectativa, Sharpe/Sortino, drawdown y estabilidad por activo/régimen.
 - Añadir pruebas de integración y ejecutar CI en GitHub Actions.
 - Revisar calibración de probabilidades, desbalance de clases y umbrales de decisión.
+- Integrar el módulo adaptativo al ledger/API y persistencia Supabase; hoy los componentes adaptativos son módulos aislados, aún no un ciclo automático de extremo a extremo.
 
 ## Principios
 
 1. No prometer rentabilidad ni 3% diario.
 2. No habilitar trading real en el MVP.
+3. No permitir que el aprendizaje cambie los límites de riesgo (máximo 1% por operación y 5x de apalancamiento).
+4. Ninguna estrategia challenger se promociona sin aprobación humana.
 3. Medir rendimiento neto de costos y drawdown.
 4. Separar entrenamiento, validación y prueba cronológicamente.
 5. No utilizar datos futuros en features.
