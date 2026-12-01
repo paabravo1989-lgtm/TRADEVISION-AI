@@ -1,4 +1,14 @@
+from __future__ import annotations
+
+from datetime import datetime, timedelta, timezone
+import time
 import pandas as pd
+import requests
+
+BINANCE_KLINES_URL = "https://api.binance.com/api/v3/klines"
+YAHOO_CHART_URL = "https://query1.finance.yahoo.com/v8/finance/chart/{symbol}"
+INTERVAL_MAP = {"1h": "1h", "4h": "4h", "1d": "1d", "1w": "1w"}
+YAHOO_PERIOD_SECONDS = {"1y": 365 * 86400, "2y": 2 * 365 * 86400, "5y": 5 * 365 * 86400}
 
 def normalize_ohlcv(frame: pd.DataFrame) -> pd.DataFrame:
     """Normalize provider output to lowercase OHLCV columns."""
@@ -7,8 +17,6 @@ def normalize_ohlcv(frame: pd.DataFrame) -> pd.DataFrame:
         df.columns = [str(c[0]).lower() for c in df.columns]
     else:
         df.columns = [str(c).lower() for c in df.columns]
-    aliases = {"adj close": "adj_close"}
-    df = df.rename(columns=aliases)
     required = ["open", "high", "low", "close", "volume"]
     missing = [c for c in required if c not in df.columns]
     if missing:
@@ -16,18 +24,64 @@ def normalize_ohlcv(frame: pd.DataFrame) -> pd.DataFrame:
     return df[required].dropna().sort_index()
 
 def fetch_stock_data(symbol: str, period: str = "2y", interval: str = "1d") -> pd.DataFrame:
-    import yfinance as yf
-    raw = yf.download(symbol, period=period, interval=interval, auto_adjust=True, progress=False)
-    if raw.empty:
+    """Fetch Yahoo Finance chart data directly, without yfinance/curl_cffi/lxml."""
+    if interval not in {"1d", "1h"}:
+        raise ValueError(f"Unsupported Yahoo Finance interval: {interval}")
+    if period not in YAHOO_PERIOD_SECONDS:
+        raise ValueError(f"Unsupported Yahoo Finance period: {period}")
+    now = int(time.time())
+    start = now - YAHOO_PERIOD_SECONDS[period]
+    response = requests.get(
+        YAHOO_CHART_URL.format(symbol=symbol),
+        params={"period1": start, "period2": now, "interval": interval, "events": "div,splits"},
+        headers={"User-Agent": "Mozilla/5.0"},
+        timeout=25,
+    )
+    response.raise_for_status()
+    payload = response.json()
+    chart = payload.get("chart", {})
+    if chart.get("error"):
+        raise ValueError(f"Yahoo Finance error: {chart['error']}")
+    results = chart.get("result") or []
+    if not results:
         raise ValueError(f"No market data returned for {symbol}")
-    return normalize_ohlcv(raw)
+    result = results[0]
+    quote = result.get("indicators", {}).get("quote", [{}])[0]
+    frame = pd.DataFrame({
+        "open": quote.get("open", []),
+        "high": quote.get("high", []),
+        "low": quote.get("low", []),
+        "close": quote.get("close", []),
+        "volume": quote.get("volume", []),
+    }, index=pd.to_datetime(result.get("timestamp", []), unit="s", utc=True))
+    if frame.empty:
+        raise ValueError(f"No OHLCV candles returned for {symbol}")
+    return normalize_ohlcv(frame)
 
 def fetch_crypto_data(symbol: str = "BTC/USDT", timeframe: str = "1h", limit: int = 1000) -> pd.DataFrame:
-    import ccxt
-    exchange = ccxt.binance({"enableRateLimit": True})
-    rows = exchange.fetch_ohlcv(symbol, timeframe=timeframe, limit=limit)
-    if not rows:
+    """Fetch public Binance candles using REST; avoids installing CCXT on Windows."""
+    interval = INTERVAL_MAP.get(timeframe)
+    if interval is None:
+        raise ValueError(f"Unsupported Binance timeframe: {timeframe}")
+    pair = symbol.replace("/", "").upper()
+    if not pair.isalnum():
+        raise ValueError(f"Invalid Binance symbol: {symbol}")
+    response = requests.get(
+        BINANCE_KLINES_URL,
+        params={"symbol": pair, "interval": interval, "limit": min(max(int(limit), 1), 1000)},
+        timeout=20,
+    )
+    response.raise_for_status()
+    rows = response.json()
+    if not isinstance(rows, list) or not rows:
         raise ValueError(f"No crypto market data returned for {symbol}")
-    frame = pd.DataFrame(rows, columns=["timestamp","open","high","low","close","volume"])
-    frame["timestamp"] = pd.to_datetime(frame["timestamp"], unit="ms", utc=True)
-    return frame.set_index("timestamp")
+    frame = pd.DataFrame(
+        rows,
+        columns=["open_time", "open", "high", "low", "close", "volume",
+                 "close_time", "quote_volume", "trades", "taker_buy_base",
+                 "taker_buy_quote", "ignore"],
+    )
+    frame["timestamp"] = pd.to_datetime(frame["open_time"], unit="ms", utc=True)
+    for column in ["open", "high", "low", "close", "volume"]:
+        frame[column] = pd.to_numeric(frame[column], errors="coerce")
+    return frame.set_index("timestamp")[["open", "high", "low", "close", "volume"]].dropna().sort_index()

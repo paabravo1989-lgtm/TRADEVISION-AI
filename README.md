@@ -6,7 +6,7 @@ Plataforma independiente de inteligencia de mercado, análisis cuantitativo, bac
 
 ## Arquitectura actual
 
-- **Market data:** adaptadores iniciales Yahoo Finance y Binance vía CCXT, con normalización OHLCV.
+- **Market data:** adaptadores iniciales Yahoo Finance y API REST pública de Binance (sin CCXT en el dashboard Windows), con normalización OHLCV.
 - **Technical engine:** EMA 50/200, RSI, MACD, volumen relativo, ADX y ATR.
 - **Signal engine:** LONG, SHORT, WAIT con reglas explícitas.
 - **ML:** XGBoost baseline, LightGBM opcional, etiquetas futuras LONG/SHORT/WAIT y evaluación walk-forward con purga temporal.
@@ -14,19 +14,26 @@ Plataforma independiente de inteligencia de mercado, análisis cuantitativo, bac
 - **Risk engine:** tamaño de posición basado en riesgo monetario y límite de pérdida diaria.
 - **Backtesting:** baseline EMA long-only y simulador experimental de futuros lineales con entrada a siguiente apertura, sizing por riesgo, apalancamiento limitado, comisiones, slippage, funding explícito, stops/targets y proxy de liquidación; métricas de win rate, Profit Factor, expectativa, Sharpe, Sortino y drawdown.
 - **AI assistant:** Ollama local (Qwen3 4B) para explicación; nunca autoriza ni ejecuta operaciones.
-- **Paper trading:** ledger JSON local; persistencia Supabase pendiente.
+- **Paper trading:** ledger JSON local; esquema Supabase v1 creado con portafolios, órdenes y posiciones simuladas.
+- **Persistence:** RPC autenticado para guardar backtests y operaciones en una transacción; el propietario se deriva de `auth.uid()` y las políticas RLS aíslan datos por usuario.
 - **Dashboard/API:** Streamlit y FastAPI iniciales.
 
-## Instalación
+## Inicio local en Windows
 
-Requiere Python 3.11 o superior.
+Requiere Python 3.12 x64 y conexión a internet. Descarga la rama `integration/audit-six-open-source-engines` y ejecuta `INICIAR_TRADEVISION.bat` con doble clic. El lanzador crea el entorno virtual, instala las dependencias ligeras del dashboard y abre el programa en `http://localhost:8501`.
+
+Guía completa: [docs/LOCAL_WINDOWS.md](docs/LOCAL_WINDOWS.md).
+
+Ejecución manual:
 
 ```powershell
-python -m venv .venv
+py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
-pytest -q
+python -m pip install -r requirements-local.txt
+python -m streamlit run app/dashboard/Home.py
 ```
+
+La interfaz incluye acciones/ETF y criptomonedas, gráficas e indicadores, señales LONG/SHORT/WAIT, backtest EMA de referencia y diario local de observaciones paper.
 
 ## Entrenamiento y validación
 
@@ -38,7 +45,8 @@ Antes de considerar cualquier resultado, falta:
 - Medir PnL de operaciones simuladas, expectativa, Sharpe/Sortino, drawdown y estabilidad por activo/régimen.
 - Añadir pruebas de integración y ejecutar CI en GitHub Actions.
 - Revisar calibración de probabilidades, desbalance de clases y umbrales de decisión.
-- Integrar el módulo adaptativo al ledger/API y persistencia Supabase; hoy los componentes adaptativos son módulos aislados, aún no un ciclo automático de extremo a extremo.
+- Integrar el módulo adaptativo al ledger/API; hoy los componentes adaptativos son módulos aislados, aún no un ciclo automático de extremo a extremo.
+- Validar la persistencia con una sesión autenticada real y un resultado LEAN real; la prueba automatizada actual usa una sesión HTTP simulada.
 
 ## Principios
 
@@ -54,3 +62,25 @@ Antes de considerar cualquier resultado, falta:
 ## Seguridad
 
 Este proyecto es software experimental y educativo, no asesoría financiera. Los resultados históricos no garantizan resultados futuros. Los futuros y el apalancamiento pueden producir pérdidas superiores a las esperadas. Mantener paper trading hasta completar validación independiente.
+
+
+## Supabase API authentication
+
+The FastAPI service validates each bearer token against the Supabase Auth
+`/auth/v1/user` endpoint before exposing `GET /auth/me` and
+`POST /backtests/persist`. The persistence adapter forwards the same user JWT
+to the database RPC, where RLS and `auth.uid()` enforce ownership.
+
+Configure the API process with the values from the dedicated TRADEVISION-AI
+Supabase project (Settings → API Keys):
+
+```dotenv
+SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
+SUPABASE_ANON_KEY=YOUR_PUBLISHABLE_OR_ANON_KEY
+SUPABASE_AUTH_TIMEOUT_SECONDS=10
+SUPABASE_PERSISTENCE_TIMEOUT_SECONDS=30
+```
+
+Use a publishable key (or legacy anon key) plus the signed-in user's access
+token. Never use the service-role/secret key in the browser, desktop client,
+or this user-facing API. No Supabase credentials are committed to the repo.

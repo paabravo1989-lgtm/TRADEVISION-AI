@@ -1,0 +1,57 @@
+name: LEAN adapter contract tests
+
+on:
+  pull_request:
+    paths:
+      - "app/integrations/**"
+      - "app/persistence/**"
+      - "app/api/**"
+      - "app/dashboard/**"
+      - "app/market_data/**"
+      - "app/engine/**"
+      - "app/backtesting/**"
+      - "app/paper/**"
+      - "tests/**"
+      - "requirements*.txt"
+      - "INICIAR_TRADEVISION.bat"
+      - "supabase/migrations/**"
+      - "README.md"
+      - "docs/**"
+      - ".github/workflows/lean-adapter-tests.yml"
+  push:
+    branches:
+      - "integration/audit-six-open-source-engines"
+    paths:
+      - "app/integrations/**"
+      - "app/persistence/**"
+      - "app/api/**"
+      - "app/dashboard/**"
+      - "app/market_data/**"
+      - "app/engine/**"
+      - "app/backtesting/**"
+      - "app/paper/**"
+      - "tests/**"
+      - "requirements*.txt"
+      - "INICIAR_TRADEVISION.bat"
+      - "supabase/migrations/**"
+      - "README.md"
+      - "docs/**"
+      - ".github/workflows/lean-adapter-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  contract-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install test dependencies
+        run: python -m pip install --upgrade pip "pytest>=8.3" "pydantic>=2.8,<3" "requests>=2.32" "pandas>=2.2,<3" "numpy>=2.0,<3"
+      - name: Run integration contract tests
+        run: python -m pytest -q tests/test_integrations.py tests/test_lean_adapter.py tests/test_lean_results.py tests/test_supabase_store.py tests/test_supabase_auth.py tests/test_binance_provider.py tests/test_yahoo_provider.py
