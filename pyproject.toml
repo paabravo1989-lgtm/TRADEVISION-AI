@@ -1,0 +1,9 @@
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[project]
+name = "tradevision-ai"
+version = "0.1.0"
+description = "Market intelligence and paper trading research platform"
+requires-python = ">=3.11"
