@@ -2,7 +2,7 @@ from datetime import datetime
 from enum import Enum
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class EngineId(str, Enum):
@@ -56,11 +56,11 @@ class EngineRunRequest(BaseModel):
     slippage_rate: float = Field(ge=0, le=1)
     parameters: dict[str, Any] = Field(default_factory=dict)
 
-    @classmethod
-    def validate_window(cls, values: dict[str, Any]) -> dict[str, Any]:
-        if values.get("start") and values.get("end") and values["start"] >= values["end"]:
+    @model_validator(mode="after")
+    def validate_window(self) -> "EngineRunRequest":
+        if self.start >= self.end:
             raise ValueError("start must be earlier than end")
-        return values
+        return self
 
 
 class NormalizedTrade(BaseModel):
