@@ -7,7 +7,6 @@ on:
       - "tests/test_integrations.py"
       - "tests/test_lean_adapter.py"
       - "tests/test_lean_results.py"
-      - "tests/test_lean_results.py"
       - "examples/lean/**"
       - ".github/workflows/lean-adapter-tests.yml"
   push:
