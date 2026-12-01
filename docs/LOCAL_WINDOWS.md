@@ -2,20 +2,20 @@
 
 ## Requisitos
 - Windows 10/11
-- Python 3.11 o superior agregado al PATH
+- Python 3.12 x64 y Python Launcher agregado al PATH
 - Conexión a internet para consultar Yahoo Finance y Binance
 
 ## Abrir el programa
 1. Clona/descarga el repositorio y cambia a la rama `integration/audit-six-open-source-engines`.
 2. Haz doble clic en `INICIAR_TRADEVISION.bat`.
-3. El primer inicio crea `.venv` e instala dependencias; puede tardar varios minutos.
+3. El primer inicio crea `.venv` con Python 3.12 e instala solo las dependencias necesarias para abrir el dashboard; puede tardar varios minutos.
 4. Streamlit abrirá el navegador en `http://localhost:8501`.
 
 ## Ejecución manual
 ```powershell
 py -3 -m venv .venv
 .\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
+python -m pip install -r requirements-local.txt
 python -m streamlit run app/dashboard/Home.py
 ```
 
