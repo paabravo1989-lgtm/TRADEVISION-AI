@@ -18,16 +18,22 @@ Plataforma independiente de inteligencia de mercado, análisis cuantitativo, bac
 - **Persistence:** RPC autenticado para guardar backtests y operaciones en una transacción; el propietario se deriva de `auth.uid()` y las políticas RLS aíslan datos por usuario.
 - **Dashboard/API:** Streamlit y FastAPI iniciales.
 
-## Instalación
+## Inicio local en Windows
 
-Requiere Python 3.11 o superior.
+Requiere Python 3.12 x64 y conexión a internet. Descarga la rama `integration/audit-six-open-source-engines` y ejecuta `INICIAR_TRADEVISION.bat) con doble clic. El lanzador crea el entorno virtual, instala las dependencias ligeras del dashboard y abre el programa en `http://localhost:8501`.
+
+Guía completa: [docs/LOCAL_WINDOWS.md](docs/LOCAL_WINDOWS.md).
+
+Ejecución manual:
 
 ```powershell
-python -m venv .venv
+py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
-pytest -q
+python -m pip install -r requirements-local.txt
+python -m streamlit run app/dashboard/Home.py
 ```
+
+La interfaz incluye acciones/ETF y criptomonedas, gráficas e indicadores, señales LONG/SHORT/WAIT, backtest EMA de referencia y diario local de observaciones paper.
 
 ## Entrenamiento y validación
 
