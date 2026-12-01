@@ -6,6 +6,7 @@ on:
       - "app/integrations/**"
       - "tests/test_integrations.py"
       - "tests/test_lean_adapter.py"
+      - "tests/test_lean_results.py"
       - "examples/lean/**"
       - ".github/workflows/lean-adapter-tests.yml"
   push:
@@ -34,4 +35,4 @@ jobs:
       - name: Install test dependencies
         run: python -m pip install --upgrade pip "pytest>=8.3" "pydantic>=2.8,<3"
       - name: Run integration contract tests
-        run: python -m pytest -q tests/test_integrations.py tests/test_lean_adapter.py
+        run: python -m pytest -q tests/test_integrations.py tests/test_lean_adapter.py tests/test_lean_results.py
