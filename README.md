@@ -20,7 +20,7 @@ Plataforma independiente de inteligencia de mercado, análisis cuantitativo, bac
 
 ## Inicio local en Windows
 
-Requiere Python 3.12 x64 y conexión a internet. Descarga la rama `integration/audit-six-open-source-engines` y ejecuta `INICIAR_TRADEVISION.bat) con doble clic. El lanzador crea el entorno virtual, instala las dependencias ligeras del dashboard y abre el programa en `http://localhost:8501`.
+Requiere Python 3.12 x64 y conexión a internet. Descarga la rama `integration/audit-six-open-source-engines` y ejecuta `INICIAR_TRADEVISION.bat` con doble clic. El lanzador crea el entorno virtual, instala las dependencias ligeras del dashboard y abre el programa en `http://localhost:8501`.
 
 Guía completa: [docs/LOCAL_WINDOWS.md](docs/LOCAL_WINDOWS.md).
 
