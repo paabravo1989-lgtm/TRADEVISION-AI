@@ -4,6 +4,7 @@ revoke all privileges on all tables in schema public from anon;
 grant select on public.market_assets, public.market_candles, public.engine_registry to authenticated;
 alter function public.set_updated_at() set search_path = pg_catalog, public;
 revoke all on function public.set_updated_at() from public, anon, authenticated;
+revoke all on function public.persist_backtest_result(jsonb,jsonb) from anon;
 
 drop policy if exists "owners manage strategies" on public.strategies;
 create policy "owners manage strategies" on public.strategies for all to authenticated
