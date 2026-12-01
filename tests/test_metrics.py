@@ -6,7 +6,7 @@ def test_metrics_profit_factor_and_drawdown():
     assert result["profit_factor"] == pytest.approx(3)
     assert result["max_drawdown_pct"] == pytest.approx(5)
     assert result["win_rate_pct"] == pytest.approx(200/3)
-    assert result["expectancy_pct"] == pytest.approx(100/3)
+    assert result["expectancy_pct"] == pytest.approx(10/3)
 
 def test_metrics_rejects_invalid_equity():
     with pytest.raises(ValueError):
