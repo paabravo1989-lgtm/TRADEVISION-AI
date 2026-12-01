@@ -64,3 +64,41 @@ def test_store_requires_https_and_tokens():
         SupabaseBacktestStore(project_url="http://example.supabase.co", anon_key="a", access_token="b")
     with pytest.raises(ValueError):
         SupabaseBacktestStore(project_url="https://example.supabase.co", anon_key="", access_token="b")
+
+
+def test_store_normalizes_buy_sell_aliases_to_position_directions():
+    session = FakeSession()
+    store = SupabaseBacktestStore(
+        project_url="https://example.supabase.co",
+        anon_key="public-anon-key",
+        access_token="user-access-token",
+        session=session,
+    )
+    now = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    result = EngineRunResult(
+        run_id="trade-alias-test",
+        engine_id=EngineId.LEAN,
+        engine_version="2.5",
+        strategy_id="SampleSPY",
+        strategy_version="v1",
+        dataset_id="spy-daily",
+        started_at=now,
+        completed_at=now,
+        trades=[
+            NormalizedTrade(
+                symbol="SPY", side="BUY", quantity=1, entry_time=now,
+                entry_price=500, exit_time=now, exit_price=505,
+                gross_pnl=5, fees=0.5, currency="USD"
+            ),
+            NormalizedTrade(
+                symbol="QQQ", side="SELL", quantity=1, entry_time=now,
+                entry_price=400, exit_time=now, exit_price=395,
+                gross_pnl=5, fees=0.5, currency="USD"
+            ),
+        ],
+        metrics={},
+        configuration={},
+    )
+    store.save_backtest_result(result)
+    trades = session.calls[0][1]["json"]["p_trades"]
+    assert [trade["side"] for trade in trades] == ["LONG", "SHORT"]
