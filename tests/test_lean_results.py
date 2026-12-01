@@ -32,6 +32,7 @@ def test_parse_local_lean_result_normalizes_stats_and_closed_trades(tmp_path):
     assert parsed.metrics["total_trades"] == 2
     assert parsed.metrics["win_rate_pct"] == 50
     assert parsed.metrics["ending_equity"] == 101250.50
+    assert parsed.metrics["net_profit"] == 1250.50
     assert parsed.trades[0].symbol == "SPY"
     assert parsed.trades[0].side == "LONG"
     assert parsed.trades[0].quantity == 10
@@ -68,8 +69,8 @@ def test_find_latest_result_ignores_auxiliary_json(tmp_path):
     second = root / "backtests" / "two"
     first.mkdir(parents=True)
     second.mkdir(parents=True)
-    (first / "111.json").write_text("{}", encoding="utf-8")
+    (first / "111.json").write_text(json.dumps({"Statistics": {"Total Trades": "0"}}), encoding="utf-8")
     (second / "222-order-events.json").write_text("{}", encoding="utf-8")
     latest = second / "333.json"
-    latest.write_text("{}", encoding="utf-8")
+    latest.write_text(json.dumps({"Statistics": {"Total Trades": "0"}}), encoding="utf-8")
     assert find_latest_lean_result(root) == latest.resolve()
