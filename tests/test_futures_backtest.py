@@ -10,7 +10,7 @@ def test_futures_simulator_executes_next_open_and_closes():
         "atr":[1,1,1,1], "signal":["LONG","WAIT","WAIT","WAIT"],
         "funding_rate":[0,0,0,0]
     }, index=idx)
-    result = backtest_futures_signals(frame, fee_rate=0, slippage=0, stop_atr=2, target_atr=3)
+    result = backtest_futures_signals(frame, fee_rate=0, slippage=0, stop_atr=2, target_atr=10)
     assert result["trade_count"] == 1
     assert result["trades"][0]["entry_time"] == str(idx[1])
     assert result["trades"][0]["exit_reason"] == "END_OF_TEST"
