@@ -59,3 +59,20 @@ def test_timeout_is_reported(tmp_path, monkeypatch):
     monkeypatch.setattr("app.integrations.lean.subprocess.run", fake_run)
     with pytest.raises(LeanAdapterError, match="timeout"):
         adapter.backtest("sample")
+
+
+def test_read_latest_result_imports_only_local_json(tmp_path):
+    import json
+
+    project = tmp_path / "Sample"
+    result_dir = project / "backtests" / "2024-12-31"
+    result_dir.mkdir(parents=True)
+    (result_dir / "42.json").write_text(
+        json.dumps({"Statistics": {"Total Trades": "0"}, "closedTrades": []}),
+        encoding="utf-8",
+    )
+    adapter = LeanAdapter(tmp_path)
+    result = adapter.read_latest_result("Sample", currency="USD")
+    assert result.run_id == "42"
+    assert result.strategy_id == "Sample"
+    assert result.engine_id.value == "lean"
