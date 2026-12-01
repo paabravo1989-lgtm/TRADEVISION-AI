@@ -3,7 +3,7 @@
 ## Requisitos
 - Windows 10/11
 - Python 3.12 x64 y Python Launcher agregado al PATH
-- Conexión a internet para consultar Yahoo Finance y Binance
+- Conexión a internet para consultar Yahoo Finance mediante REST (sin yfinance) y Binance
 
 ## Abrir el programa
 1. Clona/descarga el repositorio y cambia a la rama `integration/audit-six-open-source-engines`.
