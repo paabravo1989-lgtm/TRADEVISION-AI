@@ -54,4 +54,4 @@ jobs:
       - name: Install test dependencies
         run: python -m pip install --upgrade pip "pytest>=8.3" "pydantic>=2.8,<3" "requests>=2.32" "pandas>=2.2,<3" "numpy>=2.0,<3"
       - name: Run integration contract tests
-        run: python -m pytest -q tests/test_integrations.py tests/test_lean_adapter.py tests/test_lean_results.py tests/test_supabase_store.py tests/test_supabase_auth.py
+        run: python -m pytest -q tests/test_integrations.py tests/test_lean_adapter.py tests/test_lean_results.py tests/test_supabase_store.py tests/test_supabase_auth.py tests/test_binance_provider.py tests/test_yahoo_provider.py
