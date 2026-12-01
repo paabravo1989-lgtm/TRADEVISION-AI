@@ -21,7 +21,7 @@ python -m streamlit run app/dashboard/Home.py
 
 ## Funciones de esta primera interfaz
 - Acciones y ETF con Yahoo Finance.
-- Criptoactivos con datos públicos de Binance vía CCXT.
+- Criptoactivos con datos públicos de API REST pública de Binance (sin CCXT).
 - Gráfica de cierre, EMA 50 y EMA 200.
 - Señal LONG/SHORT/WAIT basada en reglas técnicas.
 - Backtest EMA 50/200 long-only con comisión y deslizamiento configurables.
