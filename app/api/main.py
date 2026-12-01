@@ -90,7 +90,7 @@ def persist_backtest(
 
 
 @app.post("/signal/explain")
-def explain_signal(payload: dict[str, Any]):
+def explain_signal(payload: dict[str, Any], user: dict[str, Any] = Depends(authenticated_user)):
     try:
         explanation = explain_with_ollama(
             payload,
