@@ -6,7 +6,8 @@ on:
       - "app/integrations/**"
       - "tests/test_integrations.py"
       - "tests/test_lean_adapter.py"
-      - "tests/test_lean_results.py tests/test_supabase_store.py"
+      - "tests/test_lean_results.py"
+      - "tests/test_supabase_store.py"
       - "app/persistence/**"
       - "tests/test_supabase_store.py"
       - "examples/lean/**"
@@ -19,6 +20,11 @@ on:
       - "tests/test_integrations.py"
       - "tests/test_lean_adapter.py"
       - "tests/test_lean_results.py"
+      - "app/persistence/**"
+      - "tests/test_supabase_store.py"
+      - "supabase/migrations/**"
+      - "README.md"
+      - "docs/**"
       - "examples/lean/**"
       - ".github/workflows/lean-adapter-tests.yml"
 
@@ -38,4 +44,4 @@ jobs:
       - name: Install test dependencies
         run: python -m pip install --upgrade pip "pytest>=8.3" "pydantic>=2.8,<3" "requests>=2.32"
       - name: Run integration contract tests
-        run: python -m pytest -q tests/test_integrations.py tests/test_lean_adapter.py tests/test_lean_results.py
+        run: python -m pytest -q tests/test_integrations.py tests/test_lean_adapter.py tests/test_lean_results.py tests/test_supabase_store.py
