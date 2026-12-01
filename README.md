@@ -6,7 +6,7 @@ Plataforma independiente de inteligencia de mercado, análisis cuantitativo, bac
 
 ## Arquitectura actual
 
-- **Market data:** adaptadores iniciales Yahoo Finance y Binance vía CCXT, con normalización OHLCV.
+- **Market data:** adaptadores iniciales Yahoo Finance y API REST pública de Binance (sin CCXT en el dashboard Windows), con normalización OHLCV.
 - **Technical engine:** EMA 50/200, RSI, MACD, volumen relativo, ADX y ATR.
 - **Signal engine:** LONG, SHORT, WAIT con reglas explícitas.
 - **ML:** XGBoost baseline, LightGBM opcional, etiquetas futuras LONG/SHORT/WAIT y evaluación walk-forward con purga temporal.
