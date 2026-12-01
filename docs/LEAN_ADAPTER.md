@@ -55,9 +55,45 @@ The adapter invokes the argument vector
 directory, a project-directory containment check, and a timeout. It captures
 stdout/stderr and the exit code.
 
+## Import LEAN results into TRADEVISION
+
+After a successful local backtest, LEAN stores the result under
+`<project>/backtests/<timestamp>/<algorithmId>.json`. The result JSON includes
+statistics, runtime statistics, charts, overview data, orders and algorithm
+configuration; the `closedTrades` field contains closed-trade rows.
+
+TRADEVISION reads these files in read-only mode:
+
+```python
+from pathlib import Path
+from app.integrations.lean import LeanAdapter
+
+adapter = LeanAdapter(workspace_root=Path("/path/to/lean-workspace"))
+normalized = adapter.read_latest_result(
+    "SampleEquityMomentum",
+    currency="USD",
+    engine_version="your-pinned-lean-version",
+    strategy_version="sample-sma-50-200-v1",
+    dataset_id="your-local-spy-dataset-id",
+)
+print(normalized.metrics)
+print(normalized.trades)
+```
+
+The parser retains LEAN's raw statistics in `configuration` alongside normalized
+numeric metrics. Percentage metrics are stored as percentage points (for example,
+a source value of `12.5%` becomes `12.5`, not `0.125`). Closed-trade timestamps
+are normalized to UTC. The currency is supplied explicitly by the caller because
+the importer must not guess the account currency.
+
+The common result contract currently uses the result file's modification time for
+both `started_at` and `completed_at`; these are file-metadata placeholders, not
+LEAN execution timestamps. Do not use them for latency or run-duration analysis.
+A later schema revision should add separately sourced execution timestamps.
+
 ## Current limitations
 
-- This is a process launcher, not yet a result parser.
+- The local result JSON parser is implemented; it is read-only and tested with representative fixtures.
 - It does not yet create LEAN projects or map TRADEVISION EngineRunRequest into
   LEAN config, symbols, date range, cash, fees, slippage, or brokerage models.
 - It does not yet parse LEAN statistics/trades into EngineRunResult.
