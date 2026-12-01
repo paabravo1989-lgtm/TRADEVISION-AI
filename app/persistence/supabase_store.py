@@ -10,8 +10,6 @@ from typing import Any
 from urllib.parse import urljoin
 
 import requests
-from pydantic import BaseModel
-
 from app.integrations.contracts import EngineRunResult
 
 
@@ -42,6 +40,12 @@ class SupabaseBacktestStore:
     def save_backtest_result(self, result: EngineRunResult) -> str:
         payload = result.model_dump(mode="json")
         trades = payload.pop("trades", [])
+        # The database stores position direction; normalize BUY/SELL aliases.
+        for trade in trades:
+            if trade["side"] == "BUY":
+                trade["side"] = "LONG"
+            elif trade["side"] == "SELL":
+                trade["side"] = "SHORT"
         run = {
             "engine_id": payload["engine_id"],
             "engine_version": payload["engine_version"],
