@@ -12,7 +12,7 @@ brokerage, submit orders, or enable live trading.
    `lean init` followed by `lean create-project "SampleStrategy"`.
 3. Configure the project and its data locally. TRADEVISION does not download or
    redistribute QuantConnect datasets.
-4. Keep brokerage credentials out of this workflow.
+5. Keep brokerage credentials out of this workflow.
 
 ## Invocation from TRADEVISION
 
@@ -55,3 +55,12 @@ and a timeout. It captures stdout/stderr and the exit code.
 
 Backtest only. No live deployment or brokerage configuration is supported by this
 adapter. Do not add API keys or switch to a live command.
+
+## Official CLI references
+
+- Local command syntax and workspace workflow: https://www.quantconnect.com/docs/v2/lean-cli/key-concepts/getting-started
+- `lean backtest` API reference: https://www.quantconnect.com/docs/v2/lean-cli/api-reference/lean-backtest
+
+The official CLI runs local backtests in Docker and writes result files under the
+project's backtests directory by default. Confirm current organization/account
+requirements and Docker prerequisites in the official documentation before setup.
