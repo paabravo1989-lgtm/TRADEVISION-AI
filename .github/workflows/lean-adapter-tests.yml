@@ -1,0 +1,37 @@
+name: LEAN adapter contract tests
+
+on:
+  pull_request:
+    paths:
+      - "app/integrations/**"
+      - "tests/test_integrations.py"
+      - "tests/test_lean_adapter.py"
+      - "examples/lean/**"
+      - ".github/workflows/lean-adapter-tests.yml"
+  push:
+    branches:
+      - "integration/audit-six-open-source-engines"
+    paths:
+      - "app/integrations/**"
+      - "tests/test_integrations.py"
+      - "tests/test_lean_adapter.py"
+      - "examples/lean/**"
+      - ".github/workflows/lean-adapter-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  contract-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install test dependencies
+        run: python -m pip install --upgrade pip "pytest>=8.3" "pydantic>=2.8,<3"
+      - name: Run integration contract tests
+        run: python -m pytest -q tests/test_integrations.py tests/test_lean_adapter.py
