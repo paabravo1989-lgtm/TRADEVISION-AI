@@ -14,7 +14,8 @@ Plataforma independiente de inteligencia de mercado, análisis cuantitativo, bac
 - **Risk engine:** tamaño de posición basado en riesgo monetario y límite de pérdida diaria.
 - **Backtesting:** baseline EMA long-only y simulador experimental de futuros lineales con entrada a siguiente apertura, sizing por riesgo, apalancamiento limitado, comisiones, slippage, funding explícito, stops/targets y proxy de liquidación; métricas de win rate, Profit Factor, expectativa, Sharpe, Sortino y drawdown.
 - **AI assistant:** Ollama local (Qwen3 4B) para explicación; nunca autoriza ni ejecuta operaciones.
-- **Paper trading:** ledger JSON local; persistencia Supabase pendiente.
+- **Paper trading:** ledger JSON local; esquema Supabase v1 creado con portafolios, órdenes y posiciones simuladas.
+- **Persistence:** RPC autenticado para guardar backtests y operaciones en una transacción; el propietario se deriva de `auth.uid()` y las políticas RLS aíslan datos por usuario.
 - **Dashboard/API:** Streamlit y FastAPI iniciales.
 
 ## Instalación
@@ -38,7 +39,8 @@ Antes de considerar cualquier resultado, falta:
 - Medir PnL de operaciones simuladas, expectativa, Sharpe/Sortino, drawdown y estabilidad por activo/régimen.
 - Añadir pruebas de integración y ejecutar CI en GitHub Actions.
 - Revisar calibración de probabilidades, desbalance de clases y umbrales de decisión.
-- Integrar el módulo adaptativo al ledger/API y persistencia Supabase; hoy los componentes adaptativos son módulos aislados, aún no un ciclo automático de extremo a extremo.
+- Integrar el módulo adaptativo al ledger/API; hoy los componentes adaptativos son módulos aislados, aún no un ciclo automático de extremo a extremo.
+- Validar la persistencia con una sesión autenticada real y un resultado LEAN real; la prueba automatizada actual usa una sesión HTTP simulada.
 
 ## Principios
 
