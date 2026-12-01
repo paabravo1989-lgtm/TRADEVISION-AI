@@ -80,3 +80,35 @@ class LeanAdapter:
             stdout=completed.stdout,
             stderr=completed.stderr,
         )
+
+    def read_latest_result(
+        self,
+        project_name: str,
+        *,
+        currency: str = "USD",
+        engine_version: str = "unknown",
+        strategy_version: str = "unknown",
+        dataset_id: str = "local-lean-data",
+        source_commit: str | None = None,
+    ):
+        """Read and normalize the newest local result JSON; does not alter LEAN files."""
+        if not project_name or Path(project_name).name != project_name or project_name in {".", ".."}:
+            raise LeanAdapterError("project_name must be a single directory name")
+        project_path = (self.workspace_root / project_name).resolve()
+        if project_path.parent != self.workspace_root or not project_path.is_dir():
+            raise LeanAdapterError("LEAN project must exist directly inside the configured workspace")
+        from app.integrations.lean_results import find_latest_lean_result, parse_lean_result
+
+        try:
+            result_path = find_latest_lean_result(project_path)
+            return parse_lean_result(
+                result_path,
+                strategy_id=project_name,
+                currency=currency,
+                engine_version=engine_version,
+                strategy_version=strategy_version,
+                dataset_id=dataset_id,
+                source_commit=source_commit,
+            )
+        except ValueError as exc:
+            raise LeanAdapterError(f"Could not import LEAN backtest result: {exc}") from exc
