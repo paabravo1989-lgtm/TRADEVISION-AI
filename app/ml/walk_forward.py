@@ -39,6 +39,6 @@ def purged_walk_forward(frame: pd.DataFrame, trainer: Callable, horizon: int = 5
             "train_rows": len(train), "test_rows": len(test),
             "y_true": test["target"].astype(int).tolist(),
             "y_pred": pred.astype(int).tolist(),
-            "probabilities": probabilities.tolist(), "classes": classes
+            "probabilities": np.asarray(probabilities, dtype=float).tolist(), "classes": classes
         })
     return results
