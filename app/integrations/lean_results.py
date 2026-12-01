@@ -33,7 +33,9 @@ def _number(value: Any, *, field: str) -> float:
     if isinstance(value, (int, float)):
         result = float(value)
     elif isinstance(value, str):
-        cleaned = value.strip().replace(",", "")
+        cleaned = value.strip().replace(",", "").replace("$", "").replace("€", "").replace("£", "")
+        if cleaned.startswith("(") and cleaned.endswith(")"):
+            cleaned = "-" + cleaned[1:-1]
         if cleaned.endswith("%"):
             cleaned = cleaned[:-1].strip()
         try:
@@ -204,11 +206,17 @@ def find_latest_lean_result(project_path: str | Path) -> Path:
     backtests = root / "backtests"
     if not backtests.is_dir():
         raise LeanResultError(f"LEAN backtests directory not found: {backtests}")
-    candidates = [
-        path for path in backtests.rglob("*.json")
-        if path.name not in {"config.json"} and not path.name.endswith(("-order-events.json", "-alpha-results.json"))
-        and re.fullmatch(r".+\.json", path.name)
-    ]
+    candidates: list[Path] = []
+    for path in backtests.rglob("*.json"):
+        if path.name == "config.json" or path.name.endswith(("-order-events.json", "-alpha-results.json")):
+            continue
+        try:
+            with path.open("r", encoding="utf-8") as handle:
+                payload = json.load(handle)
+        except (OSError, json.JSONDecodeError):
+            continue
+        if isinstance(payload, dict) and any(key in payload for key in ("Statistics", "statistics", "closedTrades", "ClosedTrades")):
+            candidates.append(path)
     if not candidates:
         raise LeanResultError(f"No LEAN result JSON files found under {backtests}")
     return max(candidates, key=lambda item: item.stat().st_mtime)
