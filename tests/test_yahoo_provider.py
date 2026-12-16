@@ -31,7 +31,7 @@ def test_yahoo_provider_parses_chart_response(monkeypatch):
 
 
 def test_yahoo_provider_supports_15m_and_excludes_in_progress_bar(monkeypatch):
-    now = pd.Timestamp("2026-12-16T22:12:00Z")
+    now = pd.Timestamp.now(tz="UTC").floor("s")
     monkeypatch.setattr(providers.time, "time", lambda: int(now.timestamp()))
     timestamps = [
         int((now - pd.Timedelta(minutes=30)).timestamp()),
@@ -70,7 +70,7 @@ def test_yahoo_provider_requires_60_day_window_for_15m():
 
 
 def test_yahoo_provider_monitor_accepts_empty_15m_refresh(monkeypatch):
-    now = pd.Timestamp("2026-12-16T22:12:00Z")
+    now = pd.Timestamp.now(tz="UTC").floor("s")
     monkeypatch.setattr(providers.time, "time", lambda: int(now.timestamp()))
 
     class FakeResponse:
