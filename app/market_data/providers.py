@@ -8,7 +8,7 @@ import requests
 BINANCE_KLINES_URL = "https://api.binance.com/api/v3/klines"
 YAHOO_CHART_URL = "https://query1.finance.yahoo.com/v8/finance/chart/{symbol}"
 INTERVAL_MAP = {"15m": "15m", "1h": "1h", "4h": "4h", "1d": "1d", "1w": "1w"}
-YAHOO_PERIOD_SECONDS = {"1y": 365 * 86400, "2y": 2 * 365 * 86400, "5y": 5 * 365 * 86400}
+YAHOO_PERIOD_SECONDS = {"60d": 60 * 86400, "1y": 365 * 86400, "2y": 2 * 365 * 86400, "5y": 5 * 365 * 86400}
 
 def normalize_ohlcv(frame: pd.DataFrame) -> pd.DataFrame:
     """Normalize provider output to lowercase OHLCV columns."""
@@ -26,12 +26,15 @@ def normalize_ohlcv(frame: pd.DataFrame) -> pd.DataFrame:
 def fetch_stock_data(
     symbol: str, period: str = "2y", interval: str = "1d",
     start_time: datetime | str | None = None,
+    allow_empty: bool = False,
 ) -> pd.DataFrame:
-    """Fetch Yahoo Finance chart data directly, without yfinance/curl_cffi/lxml."""
-    if interval not in {"1d", "1h"}:
+    """Fetch Yahoo Finance OHLCV candles; 15m history is limited to 60 days."""
+    if interval not in {"15m", "1d", "1h"}:
         raise ValueError(f"Unsupported Yahoo Finance interval: {interval}")
     if period not in YAHOO_PERIOD_SECONDS:
         raise ValueError(f"Unsupported Yahoo Finance period: {period}")
+    if interval == "15m" and period != "60d":
+        raise ValueError("Yahoo Finance 15m data requires period=60d.")
     now = int(time.time())
     start = now - YAHOO_PERIOD_SECONDS[period]
     if start_time is not None:
@@ -52,6 +55,9 @@ def fetch_stock_data(
         raise ValueError(f"Yahoo Finance error: {chart['error']}")
     results = chart.get("result") or []
     if not results:
+        if allow_empty:
+            return pd.DataFrame(columns=["open", "high", "low", "close", "volume"],
+                                index=pd.DatetimeIndex([], tz="UTC"))
         raise ValueError(f"No market data returned for {symbol}")
     result = results[0]
     quote = result.get("indicators", {}).get("quote", [{}])[0]
@@ -68,7 +74,9 @@ def fetch_stock_data(
     # Exclude the in-progress hourly candle. For daily candles, Yahoo publishes
     # the exchange's regular-session end; exclude today's bar until that close.
     now_utc = pd.Timestamp.now(tz="UTC")
-    if interval == "1h":
+    if interval == "15m":
+        frame = frame.loc[frame.index + pd.Timedelta(minutes=15) <= now_utc]
+    elif interval == "1h":
         frame = frame.loc[frame.index + pd.Timedelta(hours=1) <= now_utc]
     elif interval == "1d":
         regular = result.get("meta", {}).get("currentTradingPeriod", {}).get("regular", {})
@@ -78,6 +86,9 @@ def fetch_stock_data(
             session_date = pd.to_datetime(int(regular_start), unit="s", utc=True).date()
             frame = frame.loc[frame.index.date < session_date]
     if frame.empty:
+        if allow_empty:
+            return pd.DataFrame(columns=["open", "high", "low", "close", "volume"],
+                                index=pd.DatetimeIndex([], tz="UTC"))
         raise ValueError(f"No completed OHLCV candles returned for {symbol} ({interval})")
     return frame
 
