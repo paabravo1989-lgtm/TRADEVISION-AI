@@ -154,6 +154,37 @@ class PaperTradeBook:
             )
         return self.get_trade(trade_id)
 
+    def mark_price(self, symbol: str, price: float) -> list[dict[str, Any]]:
+        """Close paper positions when the latest observed quote reaches stop or target."""
+        canonical = symbol.strip().upper().replace("/", "").replace("-", "")
+        if not canonical or price <= 0:
+            return []
+        closed_ids = []
+        with self._connect() as db:
+            db.row_factory = sqlite3.Row
+            rows = db.execute(
+                "SELECT * FROM paper_positions WHERE REPLACE(REPLACE(UPPER(symbol), '/', ''), '-', '')=? AND status='OPEN'",
+                (canonical,),
+            ).fetchall()
+            for row in rows:
+                stop_hit = price <= row["stop"] if row["side"] == "LONG" else price >= row["stop"]
+                target_hit = price >= row["target"] if row["side"] == "LONG" else price <= row["target"]
+                if stop_hit or target_hit:
+                    # Conservative assumption: stop wins when both levels are crossed.
+                    stop_first = stop_hit
+                    exit_price = row["stop"] if stop_first else row["target"]
+                    direction = 1.0 if row["side"] == "LONG" else -1.0
+                    gross = (float(exit_price) - row["entry"]) * row["quantity"] * direction
+                    net = gross - row["fees"]
+                    db.execute(
+                        """UPDATE paper_positions
+                           SET exit_price=?, pnl=?, status='CLOSED', closed_at=?
+                           WHERE id=? AND status='OPEN'""",
+                        (float(exit_price), net, datetime.now(timezone.utc).isoformat(), row["id"]),
+                    )
+                    closed_ids.append(int(row["id"]))
+        return [self.get_trade(trade_id) for trade_id in closed_ids]
+
     def list_trades(self, status: str | None = None) -> list[dict[str, Any]]:
         with self._connect() as db:
             db.row_factory = sqlite3.Row
