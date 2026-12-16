@@ -154,3 +154,9 @@ def metrics():
       "win_rate":(len(wins)/len(closed)*100) if closed else None,
       "profit_factor":(gross_win/gross_loss) if gross_loss else (None if not wins else "∞"),
       "net_pnl":sum(pnls),"max_drawdown":maxdd,"wins":len(wins),"losses":len(losses)}
+
+
+# Crypto Intelligence API: public Binance USD-M data and paper execution only.
+from crypto_intelligence.api import build_crypto_router
+crypto_router, crypto_engine = build_crypto_router()
+app.include_router(crypto_router)
