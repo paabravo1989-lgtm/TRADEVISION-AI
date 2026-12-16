@@ -40,6 +40,8 @@ PAPER_BOOK = PaperTradeBook(initial_equity=INITIAL_EQUITY)
 def load_market_data(market: str, symbol: str, timeframe: str) -> pd.DataFrame:
     if market == "Criptomonedas":
         return fetch_crypto_data(symbol=symbol, timeframe=timeframe, limit=1000)
+    if timeframe == "15m":
+        return fetch_stock_data(symbol=symbol, period="60d", interval="15m")
     if timeframe == "1h":
         return fetch_stock_data(symbol=symbol, period="1y", interval="1h")
     return fetch_stock_data(symbol=symbol, period="2y", interval="1d")
@@ -114,16 +116,12 @@ def monitor_paper_positions():
                     start_time=start_ts, allow_empty=True,
                 )
             else:
-                if timeframe not in {"1h", "1d"}:
-                    raise ValueError(
-                        "Yahoo Finance no ofrece 15m en este adaptador; "
-                        "15m está habilitado para cripto mediante Binance."
-                    )
+                if timeframe not in {"15m", "1h", "1d"}:
+                    raise ValueError(f"Temporalidad no compatible con acciones/ETF: {timeframe}")
+                period = "60d" if timeframe == "15m" else ("1y" if timeframe == "1h" else "2y")
                 bars = fetch_stock_data(
-                    position["symbol"],
-                    period="1y" if timeframe == "1h" else "2y",
-                    interval=timeframe,
-                    start_time=start_ts,
+                    position["symbol"], period=period, interval=timeframe,
+                    start_time=start_ts, allow_empty=True,
                 )
             if bars is None or bars.empty:
                 continue
@@ -184,8 +182,8 @@ with st.sidebar:
     market = st.selectbox("Clase de activo", ["Acciones / ETF", "Criptomonedas"])
     symbol_options = STOCKS if market == "Acciones / ETF" else CRYPTOS
     symbol = st.selectbox("Instrumento", symbol_options, index=STOCKS.index("NVDA") if market == "Acciones / ETF" else 0)
-    timeframe_options = ["1d", "1h"] if market == "Acciones / ETF" else ["15m", "1h", "4h", "1d"]
-    timeframe = st.selectbox("Temporalidad", timeframe_options, index=0 if market == "Acciones / ETF" else 1)
+    timeframe_options = ["15m", "1h", "1d"] if market == "Acciones / ETF" else ["15m", "1h", "4h", "1d"]
+    timeframe = st.selectbox("Temporalidad", timeframe_options, index=2 if market == "Acciones / ETF" else 1)
     if st.button("↻ Actualizar datos", use_container_width=True):
         load_market_data.clear()
         scan_watchlist.clear()
