@@ -82,6 +82,12 @@ def fetch_crypto_data(symbol: str = "BTC/USDT", timeframe: str = "1h", limit: in
                  "taker_buy_quote", "ignore"],
     )
     frame["timestamp"] = pd.to_datetime(frame["open_time"], unit="ms", utc=True)
+    frame["close_time"] = pd.to_numeric(frame["close_time"], errors="coerce")
     for column in ["open", "high", "low", "close", "volume"]:
         frame[column] = pd.to_numeric(frame[column], errors="coerce")
+    # Exclude the in-progress candle so 15m paper decisions use completed OHLC data.
+    now_ms = int(time.time() * 1000)
+    frame = frame.loc[frame["close_time"] < now_ms]
+    if frame.empty:
+        raise ValueError(f"No completed Binance candles returned for {symbol} ({timeframe})")
     return frame.set_index("timestamp")[["open", "high", "low", "close", "volume"]].dropna().sort_index()
