@@ -78,3 +78,26 @@ def test_binance_provider_caps_limit_to_exchange_max(monkeypatch):
     monkeypatch.setattr(providers.requests, "get", fake_get)
     providers.fetch_crypto_data("ETH/USDT", "4h", 5000)
     assert captured["limit"] == 1000
+
+
+def test_binance_provider_supports_15m_timeframe(monkeypatch):
+    captured = {}
+
+    class FakeResponse:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return [[
+                1735689600000, "1", "2", "0.5", "1.5", "10",
+                1735690499999, "0", 1, "0", "0", "0"
+            ]]
+
+    def fake_get(url, params, timeout):
+        captured.update(params)
+        return FakeResponse()
+
+    monkeypatch.setattr(providers.requests, "get", fake_get)
+    frame = providers.fetch_crypto_data("BTC/USDT", "15m", 50)
+    assert captured["interval"] == "15m"
+    assert len(frame) == 1
