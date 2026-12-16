@@ -22,7 +22,7 @@ class PaperBroker:
     def __init__(self, equity=1000, risk=.02, max_positions=2, aggregate=.03, daily_loss=.05, fee=.0005, slippage=.0005, state_path=None):
         self.start=float(equity); self.equity=float(equity); self.risk=risk; self.max_positions=max_positions
         self.aggregate=aggregate; self.daily_loss=daily_loss; self.fee=fee; self.slippage=slippage
-        self.state_path=Path(state_path or os.getenv('TV_CRYPTO_PAPER_STATE','data/crypto_paper_state.json'))
+        self.state_path=Path(state_path or os.getenv('TV_CRYPTO_PAPER_STATE', str(Path(__file__).resolve().parent.parent / 'data' / 'crypto_paper_state.json')))
         self.state_path.parent.mkdir(parents=True,exist_ok=True)
         self.positions=[]; self.day=date.today(); self.day_pnl=0.0; self._load()
     def _load(self):
