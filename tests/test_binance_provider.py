@@ -125,3 +125,34 @@ def test_binance_provider_discards_in_progress_candle(monkeypatch):
     monkeypatch.setattr(providers.requests, "get", lambda *args, **kwargs: FakeResponse())
     frame = providers.fetch_crypto_data("BTC/USDT", "15m", 10)
     assert len(frame) == 1
+
+
+
+def test_binance_provider_applies_start_time_and_can_return_no_new_completed_bars(monkeypatch):
+    import time
+
+    captured = {}
+    future_close = int(time.time() * 1000) + 60_000
+
+    class FakeResponse:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return [[
+                1735689600000, "1", "2", "0.5", "1.5", "10",
+                future_close, "0", 1, "0", "0", "0"
+            ]]
+
+    def fake_get(url, params, timeout):
+        captured.update(params)
+        return FakeResponse()
+
+    monkeypatch.setattr(providers.requests, "get", fake_get)
+    result = providers.fetch_crypto_data(
+        "BTC/USDT", "15m", 10, start_time="2026-12-16T12:00:00+00:00",
+        allow_empty=True,
+    )
+    assert captured["startTime"] == 1797422400000
+    assert result.empty
+    assert list(result.columns) == ["open", "high", "low", "close", "volume"]
