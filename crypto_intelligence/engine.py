@@ -18,10 +18,13 @@ class CryptoEngine:
     async def close(self):
         self.stop()
         if self.task and self.task is not asyncio.current_task():
+            self.task.cancel()
             try: await self.task
             except asyncio.CancelledError: pass
         self.task=None
-        if self.exchange: await self.exchange.close(); self.exchange=None
+        if self.exchange:
+            await self.exchange.close()
+            self.exchange=None
     def start(self):
         if self.task and not self.task.done(): return False
         self.task=asyncio.create_task(self.run()); return True
