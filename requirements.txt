@@ -1,0 +1,8 @@
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+yfinance==0.2.54
+pandas==2.2.3
+numpy==2.2.2
+python-multipart==0.0.20
+ccxt==4.4.57
+httpx==0.28.1
