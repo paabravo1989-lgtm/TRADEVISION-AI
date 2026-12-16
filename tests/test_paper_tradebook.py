@@ -14,9 +14,9 @@ def test_open_trade_sizes_position_from_one_percent_risk(tmp_path):
     assert trade["risk_cash"] == pytest.approx(100.0)
 
 
-def test_open_trade_rejects_wait_invalid_levels_and_risk_over_one_percent(tmp_path):
+def test_open_trade_rejects_invalid_levels_and_risk_over_one_percent(tmp_path):
     book = PaperTradeBook(tmp_path / "paper.sqlite3")
-    with pytest.raises(ValueError, match="LONG levels"):
+    with pytest.raises(ValueError, match="Invalid LONG levels"):
         book.open_trade(
             symbol="NVDA", asset_class="STOCK", timeframe="1d",
             side="LONG", entry=100, stop=105, target=110,
@@ -26,7 +26,7 @@ def test_open_trade_rejects_wait_invalid_levels_and_risk_over_one_percent(tmp_pa
             symbol="NVDA", asset_class="STOCK", timeframe="1d",
             side="LONG", entry=100, stop=95, target=110, risk_fraction=0.02,
         )
-    with pytest.raises(ValueError, match="LONG or SHORT"):
+    with pytest.raises(ValueError, match="Only LONG or SHORT"):
         book.open_trade(
             symbol="NVDA", asset_class="STOCK", timeframe="1d",
             side="WAIT", entry=100, stop=95, target=110,
@@ -54,8 +54,7 @@ def test_manual_close_calculates_net_pnl_and_metrics(tmp_path):
     book = PaperTradeBook(tmp_path / "paper.sqlite3", initial_equity=10_000)
     trade = book.open_trade(
         symbol="AAPL", asset_class="STOCK", timeframe="1d",
-        side="LONG", entry=100, stop=95, target=110,
-        fees=2.0,
+        side="LONG", entry=100, stop=95, target=110, fees=2.0,
     )
     closed = book.close_trade(trade["id"], exit_price=110, extra_fees=1.0)
     assert closed["status"] == "CLOSED"
