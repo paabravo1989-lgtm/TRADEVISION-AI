@@ -36,7 +36,7 @@ CRYPTOS = ["BTC/USDT", "ETH/USDT", "SOL/USDT", "XRP/USDT", "BNB/USDT", "ADA/USDT
 INITIAL_EQUITY = float(os.getenv("TV_PAPER_INITIAL_EQUITY", "10000"))
 PAPER_BOOK = PaperTradeBook(initial_equity=INITIAL_EQUITY)
 
-@st.cache_data(ttl=180, show_spinner=False)
+@st.cache_data(ttl=20, show_spinner=False)
 def load_market_data(market: str, symbol: str, timeframe: str) -> pd.DataFrame:
     if market == "Criptomonedas":
         return fetch_crypto_data(symbol=symbol, timeframe=timeframe, limit=1000)
@@ -87,6 +87,78 @@ def safe_float(value, default=0.0):
     except (TypeError, ValueError):
         return default
 
+
+@st.fragment(run_every="30s")
+def monitor_paper_positions():
+    """Check every open simulated trade while the dashboard stays open."""
+    open_positions = PAPER_BOOK.list_trades("OPEN")
+    if not open_positions:
+        st.caption("Monitor paper activo · Sin posiciones abiertas.")
+        return
+
+    closed_trades = []
+    issues = []
+    for position in open_positions:
+        timeframe = str(position["timeframe"]).lower()
+        try:
+            if position["asset_class"] == "CRYPTO":
+                bars = fetch_crypto_data(position["symbol"], timeframe, limit=3)
+            else:
+                if timeframe not in {"1h", "1d"}:
+                    raise ValueError(
+                        "Yahoo Finance no ofrece 15m en este adaptador; "
+                        "15m está habilitado para cripto mediante Binance."
+                    )
+                bars = fetch_stock_data(
+                    position["symbol"],
+                    period="1y" if timeframe == "1h" else "2y",
+                    interval=timeframe,
+                )
+            if bars is None or bars.empty:
+                raise ValueError("El proveedor no devolvió velas.")
+            candle = bars.iloc[-1]
+            closed_trades.extend(PAPER_BOOK.evaluate_bar(
+                symbol=position["symbol"],
+                timeframe=timeframe,
+                open_price=float(candle["open"]),
+                high_price=float(candle["high"]),
+                low_price=float(candle["low"]),
+                close_price=float(candle["close"]),
+                bar_timestamp=bars.index[-1],
+            ))
+        except Exception as exc:
+            issues.append({
+                "Activo": position["symbol"],
+                "Temporalidad": timeframe,
+                "Incidencia": str(exc),
+            })
+
+    st.caption(
+        f"Monitor automático activo · revisión cada 30 segundos · "
+        f"{len(open_positions)} posición(es) comprobadas."
+    )
+    if closed_trades:
+        st.success(f"Se cerraron automáticamente {len(closed_trades)} operación(es).")
+        st.dataframe(
+            pd.DataFrame(closed_trades)[
+                ["id", "symbol", "side", "exit_price", "exit_reason", "pnl", "closed_at"]
+            ],
+            use_container_width=True,
+            hide_index=True,
+        )
+    remaining = PAPER_BOOK.list_trades("OPEN")
+    if remaining:
+        st.dataframe(
+            pd.DataFrame(remaining)[
+                ["id", "symbol", "asset_class", "timeframe", "side", "entry", "stop", "target"]
+            ],
+            use_container_width=True,
+            hide_index=True,
+        )
+    if issues:
+        with st.expander(f"Incidencias del monitor ({len(issues)})"):
+            st.dataframe(pd.DataFrame(issues), use_container_width=True, hide_index=True)
+
 # Sidebar
 with st.sidebar:
     st.markdown("## 📈 TRADEVISION AI")
@@ -109,6 +181,7 @@ with st.sidebar:
 st.title("Panel de inteligencia de mercado")
 st.caption("Datos verificables · análisis técnico explicable · backtesting · operaciones simuladas")
 st.markdown('<span class="tv-pill">ENTORNO EXPERIMENTAL · PAPER ONLY</span>', unsafe_allow_html=True)
+monitor_paper_positions()
 
 # Load selected market
 try:
@@ -124,8 +197,7 @@ try:
     current_price = float(latest["close"])
     previous_price = float(enriched["close"].iloc[-2])
     change_pct = (current_price / previous_price - 1) * 100 if previous_price else 0.0
-    # Update simulated open positions against the latest observed price.
-    auto_closed = PAPER_BOOK.mark_price(symbol.replace("/", "").upper(), current_price)
+    auto_closed = []
 except Exception as exc:
     st.error(f"No fue posible cargar o analizar {symbol}: {exc}")
     st.info("Comprueba la conexión y la disponibilidad del proveedor. El resto de módulos permanece accesible.")
@@ -136,9 +208,6 @@ except Exception as exc:
     current_price = None
     change_pct = None
     auto_closed = []
-
-if auto_closed:
-    st.success(f"Se cerraron {len(auto_closed)} posición(es) paper al alcanzar stop u objetivo.")
 
 # Market overview
 st.subheader("Resumen del activo")
@@ -310,8 +379,8 @@ with tab_paper:
                 close_submitted = st.form_submit_button("Cerrar operación paper")
             if close_submitted:
                 try:
-                    closed = PAPER_BOOK.close_trade(choices[selected], exit_price, exit_fees)
-                    st.success(f"Operación #{closed['id']} cerrada. P&L neto: {closed['pnl']:,.2f}")
+                    closed = PAPER_BOOK.close_trade(choices[selected], exit_price, exit_fees, exit_reason="MANUAL")
+                    st.success(f"Operación #{closed['id']} cerrada manualmente. P&L neto: {closed['pnl']:,.2f}")
                     st.rerun()
                 except Exception as exc:
                     st.error(f"No se pudo cerrar: {exc}")
