@@ -14,13 +14,13 @@ Plataforma independiente de inteligencia de mercado, análisis cuantitativo, bac
 - **Risk engine:** tamaño de posición basado en riesgo monetario y límite de pérdida diaria.
 - **Backtesting:** baseline EMA long-only y simulador experimental de futuros lineales con entrada a siguiente apertura, sizing por riesgo, apalancamiento limitado, comisiones, slippage, funding explícito, stops/targets y proxy de liquidación; métricas de win rate, Profit Factor, expectativa, Sharpe, Sortino y drawdown.
 - **AI assistant:** Ollama local (Qwen3 4B) para explicación; nunca autoriza ni ejecuta operaciones.
-- **Paper trading:** ledger JSON local; esquema Supabase v1 creado con portafolios, órdenes y posiciones simuladas.
+- **Paper trading:** libro SQLite unificado, sizing con riesgo máximo del 1%, monitor OHLC, cierres STOP/TARGET/MANUAL, gaps conservadores y métricas reproducibles. No conecta a brokers ni envía órdenes reales.
 - **Persistence:** RPC autenticado para guardar backtests y operaciones en una transacción; el propietario se deriva de `auth.uid()` y las políticas RLS aíslan datos por usuario.
 - **Dashboard/API:** Streamlit y FastAPI iniciales.
 
 ## Inicio local en Windows
 
-Requiere Python 3.12 x64 y conexión a internet. Descarga la rama `integration/audit-six-open-source-engines` y ejecuta `INICIAR_TRADEVISION.bat` con doble clic. El lanzador crea el entorno virtual, instala las dependencias ligeras del dashboard y abre el programa en `http://localhost:8501`.
+Requiere Python 3.12 x64 y conexión a internet. Descarga la rama `integration/unified-tradevision-v1` y ejecuta `INICIAR_TRADEVISION.bat` con doble clic. El lanzador crea el entorno virtual, instala las dependencias ligeras del dashboard y abre el programa en `http://localhost:8501`.
 
 Guía completa: [docs/LOCAL_WINDOWS.md](docs/LOCAL_WINDOWS.md).
 
@@ -33,7 +33,15 @@ python -m pip install -r requirements-local.txt
 python -m streamlit run app/dashboard/Home.py
 ```
 
-La interfaz incluye acciones/ETF y criptomonedas, gráficas e indicadores, señales LONG/SHORT/WAIT, backtest EMA de referencia y diario local de observaciones paper.
+La interfaz incluye acciones/ETF y criptomonedas, gráficas e indicadores, señales LONG/SHORT/WAIT, backtest EMA, diario de señales y libro paper SQLite. El monitor de posiciones revisa todas las operaciones cada 30 segundos mientras el dashboard permanece abierto. Binance ofrece velas completas de 15m/1h/4h/1d para cripto; Yahoo Finance ofrece 1h/1d para acciones y ETF en este adaptador.
+
+## Paper trading y monitor
+
+- Cada posición conserva símbolo, activo, temporalidad, dirección, entrada, stop, objetivo, cantidad, riesgo, comisiones, precio de salida, P&L neto y motivo de cierre.
+- El riesgo por operación no puede superar 1% del equity simulado y se admiten hasta cinco operaciones abiertas.
+- El monitor consulta todas las posiciones cada 30 segundos mientras el dashboard está abierto. No es un servicio autónomo y no monitorea cuando la aplicación está cerrada.
+- En una vela que alcanza stop y objetivo, se considera primero el stop. Los gaps se ejecutan desde la apertura observada con slippage adverso.
+- Binance excluye la vela todavía abierta; 15m está habilitado para cripto. Yahoo Finance permanece en 1h/1d.
 
 ## Entrenamiento y validación
 
