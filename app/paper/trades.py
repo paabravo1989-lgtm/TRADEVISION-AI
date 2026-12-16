@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-from app.paper.tradebook import PaperTradeBook as _PaperTradeBook
+from app.paper.tradebook import DEFAULT_DB, PaperTradeBook as _PaperTradeBook
 
 PaperTradeError = ValueError
 
@@ -16,7 +16,7 @@ class PaperTradeBook(_PaperTradeBook):
 
     def __init__(self, path: str | Path | None = None):
         super().__init__(
-            path or os.getenv("TV_PAPER_DB", "data/paper_trades.sqlite3"),
+            path or os.getenv("TV_PAPER_DB", str(DEFAULT_DB)),
             initial_equity=10_000.0,
         )
 
