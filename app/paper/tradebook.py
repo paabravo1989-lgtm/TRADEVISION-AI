@@ -326,6 +326,9 @@ class PaperTradeBook:
                 opened_at = _utc_datetime(row["opened_at"])
                 if bar_time <= opened_at:
                     continue
+                last_checked = row["last_checked_bar"]
+                if last_checked and bar_time <= _utc_datetime(last_checked):
+                    continue
                 is_long = row["side"] == "LONG"
                 stop_hit = lo <= float(row["stop"]) if is_long else hi >= float(row["stop"])
                 target_hit = hi >= float(row["target"]) if is_long else lo <= float(row["target"])
