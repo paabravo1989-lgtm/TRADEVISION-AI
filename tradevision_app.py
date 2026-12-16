@@ -162,11 +162,7 @@ crypto_router, crypto_engine = build_crypto_router()
 app.include_router(crypto_router)
 
 
-# One managed scanner task for the full application lifecycle.
-@app.on_event("startup")
-async def _start_crypto_paper_scanner():
-    crypto_engine.start()
-
+# Safe default: scanner is NOT started automatically. User must press Start in the UI.
 @app.on_event("shutdown")
 async def _stop_crypto_paper_scanner():
     await crypto_engine.close()
