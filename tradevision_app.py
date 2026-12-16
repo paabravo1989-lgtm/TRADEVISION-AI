@@ -160,3 +160,18 @@ def metrics():
 from crypto_intelligence.api import build_crypto_router
 crypto_router, crypto_engine = build_crypto_router()
 app.include_router(crypto_router)
+
+
+# Start the crypto scanner automatically in paper mode when the app starts.
+import asyncio
+@app.on_event("startup")
+async def _start_crypto_paper_scanner():
+    app.state.crypto_scanner_task = asyncio.create_task(crypto_engine.run())
+
+@app.on_event("shutdown")
+async def _stop_crypto_paper_scanner():
+    crypto_engine.stop()
+    await crypto_engine.close()
+    task = getattr(app.state, "crypto_scanner_task", None)
+    if task:
+        task.cancel()
