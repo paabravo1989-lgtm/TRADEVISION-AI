@@ -23,7 +23,10 @@ def normalize_ohlcv(frame: pd.DataFrame) -> pd.DataFrame:
         raise ValueError(f"Provider data missing columns: {missing}")
     return df[required].dropna().sort_index()
 
-def fetch_stock_data(symbol: str, period: str = "2y", interval: str = "1d") -> pd.DataFrame:
+def fetch_stock_data(
+    symbol: str, period: str = "2y", interval: str = "1d",
+    start_time: datetime | str | None = None,
+) -> pd.DataFrame:
     """Fetch Yahoo Finance chart data directly, without yfinance/curl_cffi/lxml."""
     if interval not in {"1d", "1h"}:
         raise ValueError(f"Unsupported Yahoo Finance interval: {interval}")
@@ -31,6 +34,11 @@ def fetch_stock_data(symbol: str, period: str = "2y", interval: str = "1d") -> p
         raise ValueError(f"Unsupported Yahoo Finance period: {period}")
     now = int(time.time())
     start = now - YAHOO_PERIOD_SECONDS[period]
+    if start_time is not None:
+        start_ts = pd.Timestamp(start_time)
+        if start_ts.tzinfo is None:
+            start_ts = start_ts.tz_localize("UTC")
+        start = max(start, int(start_ts.timestamp()))
     response = requests.get(
         YAHOO_CHART_URL.format(symbol=symbol),
         params={"period1": start, "period2": now, "interval": interval, "events": "div,splits"},
@@ -56,9 +64,28 @@ def fetch_stock_data(symbol: str, period: str = "2y", interval: str = "1d") -> p
     }, index=pd.to_datetime(result.get("timestamp", []), unit="s", utc=True))
     if frame.empty:
         raise ValueError(f"No OHLCV candles returned for {symbol}")
-    return normalize_ohlcv(frame)
+    frame = normalize_ohlcv(frame)
+    # Exclude the in-progress hourly candle. For daily candles, Yahoo publishes
+    # the exchange's regular-session end; exclude today's bar until that close.
+    now_utc = pd.Timestamp.now(tz="UTC")
+    if interval == "1h":
+        frame = frame.loc[frame.index + pd.Timedelta(hours=1) <= now_utc]
+    elif interval == "1d":
+        regular = result.get("meta", {}).get("currentTradingPeriod", {}).get("regular", {})
+        regular_start = regular.get("start")
+        regular_end = regular.get("end")
+        if regular_start and regular_end and now < int(regular_end):
+            session_date = pd.to_datetime(int(regular_start), unit="s", utc=True).date()
+            frame = frame.loc[frame.index.date < session_date]
+    if frame.empty:
+        raise ValueError(f"No completed OHLCV candles returned for {symbol} ({interval})")
+    return frame
 
-def fetch_crypto_data(symbol: str = "BTC/USDT", timeframe: str = "1h", limit: int = 1000) -> pd.DataFrame:
+def fetch_crypto_data(
+    symbol: str = "BTC/USDT", timeframe: str = "1h", limit: int = 1000,
+    start_time: datetime | str | int | float | None = None,
+    allow_empty: bool = False,
+) -> pd.DataFrame:
     """Fetch public Binance candles using REST; avoids installing CCXT on Windows."""
     interval = INTERVAL_MAP.get(timeframe)
     if interval is None:
@@ -66,14 +93,27 @@ def fetch_crypto_data(symbol: str = "BTC/USDT", timeframe: str = "1h", limit: in
     pair = symbol.replace("/", "").upper()
     if not pair.isalnum():
         raise ValueError(f"Invalid Binance symbol: {symbol}")
+    params = {"symbol": pair, "interval": interval, "limit": min(max(int(limit), 1), 1000)}
+    if start_time is not None:
+        if isinstance(start_time, (int, float)):
+            start_ms = int(start_time)
+        else:
+            start_ts = pd.Timestamp(start_time)
+            if start_ts.tzinfo is None:
+                start_ts = start_ts.tz_localize("UTC")
+            start_ms = int(start_ts.timestamp() * 1000)
+        params["startTime"] = start_ms
     response = requests.get(
         BINANCE_KLINES_URL,
-        params={"symbol": pair, "interval": interval, "limit": min(max(int(limit), 1), 1000)},
+        params=params,
         timeout=20,
     )
     response.raise_for_status()
     rows = response.json()
     if not isinstance(rows, list) or not rows:
+        if allow_empty:
+            return pd.DataFrame(columns=["open", "high", "low", "close", "volume"],
+                                index=pd.DatetimeIndex([], tz="UTC", name="timestamp"))
         raise ValueError(f"No crypto market data returned for {symbol}")
     frame = pd.DataFrame(
         rows,
@@ -89,5 +129,8 @@ def fetch_crypto_data(symbol: str = "BTC/USDT", timeframe: str = "1h", limit: in
     now_ms = int(time.time() * 1000)
     frame = frame.loc[frame["close_time"] < now_ms]
     if frame.empty:
+        if allow_empty:
+            return pd.DataFrame(columns=["open", "high", "low", "close", "volume"],
+                                index=pd.DatetimeIndex([], tz="UTC", name="timestamp"))
         raise ValueError(f"No completed Binance candles returned for {symbol} ({timeframe})")
     return frame.set_index("timestamp")[["open", "high", "low", "close", "volume"]].dropna().sort_index()
