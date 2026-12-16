@@ -7,7 +7,7 @@ import requests
 
 BINANCE_KLINES_URL = "https://api.binance.com/api/v3/klines"
 YAHOO_CHART_URL = "https://query1.finance.yahoo.com/v8/finance/chart/{symbol}"
-INTERVAL_MAP = {"1h": "1h", "4h": "4h", "1d": "1d", "1w": "1w"}
+INTERVAL_MAP = {"15m": "15m", "1h": "1h", "4h": "4h", "1d": "1d", "1w": "1w"}
 YAHOO_PERIOD_SECONDS = {"1y": 365 * 86400, "2y": 2 * 365 * 86400, "5y": 5 * 365 * 86400}
 
 def normalize_ohlcv(frame: pd.DataFrame) -> pd.DataFrame:
