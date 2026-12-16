@@ -101,8 +101,18 @@ def monitor_paper_positions():
     for position in open_positions:
         timeframe = str(position["timeframe"]).lower()
         try:
+            last_seen = position.get("last_checked_bar") or position["opened_at"]
+            start_ts = pd.Timestamp(last_seen)
+            if start_ts.tzinfo is None:
+                start_ts = start_ts.tz_localize("UTC")
+            if position.get("last_checked_bar"):
+                start_ts += pd.Timedelta(milliseconds=1)
+
             if position["asset_class"] == "CRYPTO":
-                bars = fetch_crypto_data(position["symbol"], timeframe, limit=3)
+                bars = fetch_crypto_data(
+                    position["symbol"], timeframe, limit=1000,
+                    start_time=start_ts, allow_empty=True,
+                )
             else:
                 if timeframe not in {"1h", "1d"}:
                     raise ValueError(
@@ -113,19 +123,25 @@ def monitor_paper_positions():
                     position["symbol"],
                     period="1y" if timeframe == "1h" else "2y",
                     interval=timeframe,
+                    start_time=start_ts,
                 )
             if bars is None or bars.empty:
-                raise ValueError("El proveedor no devolvió velas.")
-            candle = bars.iloc[-1]
-            closed_trades.extend(PAPER_BOOK.evaluate_bar(
-                symbol=position["symbol"],
-                timeframe=timeframe,
-                open_price=float(candle["open"]),
-                high_price=float(candle["high"]),
-                low_price=float(candle["low"]),
-                close_price=float(candle["close"]),
-                bar_timestamp=bars.index[-1],
-            ))
+                continue
+            # Replay each completed candle chronologically, so a missed stop
+            # during a refresh gap is not hidden by a later price reversal.
+            for bar_time, candle in bars.sort_index().iterrows():
+                results = PAPER_BOOK.evaluate_bar(
+                    symbol=position["symbol"],
+                    timeframe=timeframe,
+                    open_price=float(candle["open"]),
+                    high_price=float(candle["high"]),
+                    low_price=float(candle["low"]),
+                    close_price=float(candle["close"]),
+                    bar_timestamp=bar_time,
+                )
+                closed_trades.extend(results)
+                if results:
+                    break
         except Exception as exc:
             issues.append({
                 "Activo": position["symbol"],
