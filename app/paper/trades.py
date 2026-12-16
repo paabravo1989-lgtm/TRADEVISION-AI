@@ -120,6 +120,60 @@ class PaperTradeBook:
             """, (fill,pnl,fees,closed_at,trade_id))
         return {"id":trade_id,"exit_price":fill,"pnl":pnl,"fees":fees,"status":"CLOSED"}
 
+
+    def evaluate_bar(
+        self, symbol: str, high: float, low: float,
+        fee_rate: float = 0.001, slippage: float = 0.0005
+    ) -> list[dict]:
+        """Close paper positions when the supplied OHLC bar touches stop or target.
+
+        When both levels are touched in one bar, stop is assumed first.
+        This method is only called when the user requests a market refresh.
+        """
+        symbol = str(symbol).strip().upper()
+        high = self._positive(high, "Máximo de vela")
+        low = self._positive(low, "Mínimo de vela")
+        fee_rate, slippage = float(fee_rate), float(slippage)
+        if high < low:
+            raise PaperTradeError("El máximo de vela no puede ser menor que el mínimo.")
+        if not math.isfinite(fee_rate) or fee_rate < 0 or not math.isfinite(slippage) or not 0 <= slippage < 0.1:
+            raise PaperTradeError("Comisión o slippage inválidos.")
+
+        closed = []
+        with self._connect() as db:
+            rows = db.execute(
+                "SELECT * FROM paper_positions WHERE symbol=? AND status='OPEN'",
+                (symbol,)
+            ).fetchall()
+            columns = [x[1] for x in db.execute("PRAGMA table_info(paper_positions)").fetchall()]
+            now = datetime.now(timezone.utc).isoformat()
+            for raw in rows:
+                position = dict(zip(columns, raw))
+                is_long = position["side"] == "LONG"
+                stop_hit = low <= position["stop"] if is_long else high >= position["stop"]
+                target_hit = high >= position["target"] if is_long else low <= position["target"]
+                if not stop_hit and not target_hit:
+                    continue
+                reason = "STOP" if stop_hit else "TARGET"
+                trigger = position["stop"] if stop_hit else position["target"]
+                fill = trigger * (1 - slippage if is_long else 1 + slippage)
+                direction = 1.0 if is_long else -1.0
+                exit_fee = fill * position["quantity"] * fee_rate
+                total_fees = position["fees"] + exit_fee
+                pnl = direction * position["quantity"] * (fill - position["entry"]) - total_fees
+                db.execute(
+                    """UPDATE paper_positions
+                       SET status='CLOSED', exit_price=?, pnl=?, fees=?, close_reason=?, closed_at=?
+                       WHERE id=? AND status='OPEN'""",
+                    (fill, pnl, total_fees, reason, now, position["id"])
+                )
+                closed.append({
+                    "id": position["id"], "symbol": symbol, "side": position["side"],
+                    "exit_price": fill, "pnl": pnl, "fees": total_fees,
+                    "close_reason": reason, "status": "CLOSED"
+                })
+        return closed
+
     def positions(self, status: str | None = None) -> list[dict]:
         with self._connect() as db:
             db.row_factory = sqlite3.Row
