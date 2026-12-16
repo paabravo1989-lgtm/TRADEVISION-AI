@@ -169,3 +169,15 @@ def test_metrics_include_wins_losses_and_drawdown(tmp_path):
     assert metrics["closed"] == 2
     assert metrics["wins"] == 1 and metrics["losses"] == 1
     assert metrics["max_drawdown_cash"] > 0
+
+
+
+def test_same_candle_is_not_evaluated_twice(tmp_path):
+    book = PaperTradeBook(tmp_path / "paper.sqlite3")
+    trade = open_trade(book)
+    bar_time = next_bar_time()
+    first = evaluate(book, trade, open_price=100, high=103, low=99, close=102, at=bar_time)
+    second = evaluate(book, trade, open_price=100, high=103, low=99, close=102, at=bar_time)
+    assert first == []
+    assert second == []
+    assert book.get_trade(trade["id"])["last_checked_bar"] is not None
