@@ -66,8 +66,36 @@ class PaperTradeBook:
             )
             # Migrate databases created by previous TradeVision versions.
             columns = {row[1] for row in db.execute("PRAGMA table_info(paper_positions)")}
+            # Upgrade tables created by both previous local paper-book implementations.
+            if "asset_class" not in columns:
+                db.execute(
+                    "ALTER TABLE paper_positions ADD COLUMN asset_class TEXT NOT NULL DEFAULT 'CRYPTO'"
+                )
+                db.execute(
+                    """
+                    UPDATE paper_positions
+                    SET asset_class = CASE
+                        WHEN upper(symbol) LIKE '%USDT' OR symbol LIKE '%/%' THEN 'CRYPTO'
+                        ELSE 'STOCK'
+                    END
+                    """
+                )
+            if "risk_cash" not in columns:
+                db.execute("ALTER TABLE paper_positions ADD COLUMN risk_cash REAL NOT NULL DEFAULT 0")
+            if "notes" not in columns:
+                db.execute("ALTER TABLE paper_positions ADD COLUMN notes TEXT NOT NULL DEFAULT ''")
             if "exit_reason" not in columns:
                 db.execute("ALTER TABLE paper_positions ADD COLUMN exit_reason TEXT")
+                if "close_reason" in columns:
+                    db.execute(
+                        """
+                        UPDATE paper_positions
+                        SET exit_reason = CASE
+                            WHEN close_reason IN ('STOP','TARGET','MANUAL') THEN close_reason
+                            ELSE NULL
+                        END
+                        """
+                    )
             if "last_checked_bar" not in columns:
                 db.execute("ALTER TABLE paper_positions ADD COLUMN last_checked_bar TEXT")
             db.execute("CREATE INDEX IF NOT EXISTS idx_paper_status ON paper_positions(status)")
